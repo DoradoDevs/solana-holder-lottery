@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Round {
+  id          String    @id @default(cuid())
+  roundNumber Int       @unique
+  startedAt   DateTime
+  endsAt      DateTime
+  endedAt     DateTime?
+  status      String    @default("active") // "active" | "drawing" | "completed"
+
+  // Winner info (populated when round ends)
+  winnerWallet  String?
+  winnerTickets Int?      // How many tickets the winner had
+  jackpotAmount Float     @default(0)
+  payoutTx      String?
+
+  // Lottery stats at time of draw
+  totalTickets  Int       @default(0)
+  totalHolders  Int       @default(0)
+
+  // Relations
+  buys Buy[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([roundNumber])
+}
+
+model Buy {
+  id      String @id @default(cuid())
+  roundId String
+  round   Round  @relation(fields: [roundId], references: [id])
+
+  wallet         String
+  solAmount      Float    // SOL spent
+  tokensReceived Float    // Tokens received
+  txSignature    String   @unique
+  timestamp      DateTime
+
+  // Ticket info at time of buy
+  walletTickets  Int      // Total tickets this wallet has after buy
+
+  createdAt DateTime @default(now())
+
+  @@index([roundId])
+  @@index([wallet])
+  @@index([timestamp])
+}
+
+model Winner {
+  id          String @id @default(cuid())
+  roundNumber Int
+  wallet      String
+  amount      Float  // Jackpot won
+  tickets     Int    // Their ticket count at time of win
+  totalTickets Int   // Total tickets in lottery at time of win
+  txSignature String // Payout tx
+
+  // Social posts
+  tweetId     String?
+  tgMessageId String?
+
+  timestamp DateTime
+  createdAt DateTime @default(now())
+
+  @@index([wallet])
+  @@index([roundNumber])
+}
+
+model FeeAccumulator {
+  id          String   @id @default(cuid())
+  roundId     String
+  amount      Float
+  txSignature String   @unique
+  timestamp   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([roundId])
+}
